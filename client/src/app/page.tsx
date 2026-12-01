@@ -1,0 +1,856 @@
+"use client";
+
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  ArrowLeft,
+  ArrowUpLeft,
+  Gamepad2,
+  Gift,
+  Heart,
+  House,
+  MessageCircle,
+  Menu,
+  Minus,
+  PartyPopper,
+  PenLine,
+  Plus,
+  Search,
+  ShoppingBag,
+  Sparkles,
+  SprayCan,
+  Tag,
+  Trash2,
+  X,
+} from "lucide-react";
+
+const apiBase =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
+const whatsappNumber = "972546932212";
+const cartStorageKey = "my-stock-cart-v1";
+const favoritesStorageKey = "my-stock-favorites-v1";
+const storageChangeEvent = "my-stock-storage-change";
+const whatsappIntro = "הגעתי מהאתר אני רוצה לברר על";
+
+const categoryIcons: Record<string, typeof House> = {
+  "כלי בית": House,
+  "בלונים ואקססוריז": PartyPopper,
+  "פארם וניקיון": SprayCan,
+  "יצירה וכתיבה": PenLine,
+  "צעצועים ומשחקים": Gamepad2,
+  מתנות: Gift,
+};
+
+type StoreProduct = {
+  id: string;
+  name: string;
+  category: string;
+  imageUrl: string | null;
+  priceInAgorot: number;
+  salePriceInAgorot: number | null;
+  clubPriceInAgorot: number | null;
+};
+
+type CartLine = {
+  productId: string;
+  name: string;
+  category: string;
+  imageUrl: string | null;
+  unitPriceInAgorot: number;
+  quantity: number;
+};
+
+function subscribeToStoredValue(key: string, onChange: () => void) {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === key || event.key === null) onChange();
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(storageChangeEvent, onChange);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(storageChangeEvent, onChange);
+  };
+}
+
+function getStoredSnapshot(key: string) {
+  return window.localStorage.getItem(key);
+}
+
+function saveStoredValue(key: string, value: unknown) {
+  window.localStorage.setItem(key, JSON.stringify(value));
+  window.dispatchEvent(new Event(storageChangeEvent));
+}
+
+function isCartLine(value: unknown): value is CartLine {
+  if (!value || typeof value !== "object") return false;
+  const line = value as Record<string, unknown>;
+  return (
+    typeof line.productId === "string" &&
+    typeof line.name === "string" &&
+    typeof line.category === "string" &&
+    (typeof line.imageUrl === "string" || line.imageUrl === null) &&
+    typeof line.unitPriceInAgorot === "number" &&
+    Number.isFinite(line.unitPriceInAgorot) &&
+    typeof line.quantity === "number" &&
+    Number.isInteger(line.quantity) &&
+    line.quantity > 0
+  );
+}
+
+function parseCart(snapshot: string | null): CartLine[] {
+  if (!snapshot) return [];
+  try {
+    const stored: unknown = JSON.parse(snapshot);
+    if (!Array.isArray(stored)) throw new Error("Stored cart must be an array");
+    return stored.filter(isCartLine);
+  } catch (error) {
+    console.error("Could not read the saved cart.", error);
+    return [];
+  }
+}
+
+function parseFavorites(snapshot: string | null): string[] {
+  if (!snapshot) return [];
+  try {
+    const stored: unknown = JSON.parse(snapshot);
+    if (!Array.isArray(stored) || !stored.every((id) => typeof id === "string")) {
+      throw new Error("Stored favorites must be an array of product IDs");
+    }
+    return stored;
+  } catch (error) {
+    console.error("Could not read saved favorites.", error);
+    return [];
+  }
+}
+
+function formatPrice(agorot: number) {
+  return new Intl.NumberFormat("he-IL", {
+    style: "currency",
+    currency: "ILS",
+    minimumFractionDigits: 2,
+  }).format(agorot / 100);
+}
+
+export default function Home() {
+  const [activeCategory, setActiveCategory] = useState("כל הקטגוריות");
+  const [search, setSearch] = useState("");
+  const [showFavorites, setShowFavorites] = useState(false);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [products, setProducts] = useState<StoreProduct[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [isLoadingProducts, setIsLoadingProducts] = useState(true);
+  const [catalogError, setCatalogError] = useState("");
+  const cartSnapshot = useSyncExternalStore(
+    (onChange) => subscribeToStoredValue(cartStorageKey, onChange),
+    () => getStoredSnapshot(cartStorageKey),
+    () => null,
+  );
+  const favoritesSnapshot = useSyncExternalStore(
+    (onChange) => subscribeToStoredValue(favoritesStorageKey, onChange),
+    () => getStoredSnapshot(favoritesStorageKey),
+    () => null,
+  );
+  const cart = useMemo(() => parseCart(cartSnapshot), [cartSnapshot]);
+  const favorites = useMemo(
+    () => parseFavorites(favoritesSnapshot),
+    [favoritesSnapshot],
+  );
+  const favoriteIds = useMemo(() => new Set(favorites), [favorites]);
+  const cartCount = cart.reduce((total, line) => total + line.quantity, 0);
+  const cartTotal = cart.reduce(
+    (total, line) => total + line.unitPriceInAgorot * line.quantity,
+    0,
+  );
+  const whatsappHref = (message: string) =>
+    `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    Promise.all([
+      fetch(`${apiBase}/products`, {
+        signal: controller.signal,
+        cache: "no-store",
+      }),
+      fetch(`${apiBase}/categories`, {
+        signal: controller.signal,
+        cache: "no-store",
+      }),
+    ])
+      .then(async ([productResponse, categoryResponse]) => {
+        if (!productResponse.ok || !categoryResponse.ok) {
+          throw new Error("לא ניתן לטעון את הקטלוג כרגע");
+        }
+        const [productResult, categoryResult] = await Promise.all([
+          productResponse.json() as Promise<{ data: StoreProduct[] }>,
+          categoryResponse.json() as Promise<{ data: { name: string }[] }>,
+        ]);
+        setProducts(productResult.data);
+        setCategories(categoryResult.data.map((category) => category.name));
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.name === "AbortError") return;
+        setCatalogError("לא ניתן לטעון את המוצרים כרגע. נסו לרענן את העמוד.");
+      })
+      .finally(() => setIsLoadingProducts(false));
+
+    return () => controller.abort();
+  }, []);
+
+  const visibleProducts = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase("he");
+    return products.filter((product) => {
+      const matchesCategory =
+        activeCategory === "כל הקטגוריות" ||
+        product.category === activeCategory;
+      const matchesSearch =
+        !query ||
+        `${product.name} ${product.category}`
+          .toLocaleLowerCase("he")
+          .includes(query);
+      const matchesFavorites =
+        !showFavorites || favoriteIds.has(product.id);
+      return matchesCategory && matchesSearch && matchesFavorites;
+    });
+  }, [activeCategory, favoriteIds, products, search, showFavorites]);
+
+  const categoryItems = useMemo(
+    () => [
+      { name: "כל הקטגוריות", icon: Sparkles },
+      ...categories.map((name) => ({
+        name,
+        icon: categoryIcons[name] ?? Tag,
+      })),
+    ],
+    [categories],
+  );
+
+  function showToast(message: string) {
+    setNotice(message);
+    window.setTimeout(() => setNotice(""), 2400);
+  }
+
+  function addToCart(product: StoreProduct) {
+    const unitPriceInAgorot =
+      product.salePriceInAgorot ?? product.priceInAgorot;
+    const nextCart = [...cart];
+    const existingLine = nextCart.find(
+      (line) => line.productId === product.id,
+    );
+    if (existingLine) {
+      existingLine.quantity += 1;
+      existingLine.name = product.name;
+      existingLine.category = product.category;
+      existingLine.imageUrl = product.imageUrl;
+      existingLine.unitPriceInAgorot = unitPriceInAgorot;
+    } else {
+      nextCart.push({
+        productId: product.id,
+        name: product.name,
+        category: product.category,
+        imageUrl: product.imageUrl,
+        unitPriceInAgorot,
+        quantity: 1,
+      });
+    }
+
+    try {
+      saveStoredValue(cartStorageKey, nextCart);
+      showToast(`${product.name} נוסף לסל`);
+    } catch (error) {
+      console.error("Could not save the cart.", error);
+      showToast("לא הצלחנו לשמור את הסל בדפדפן הזה.");
+    }
+  }
+
+  function updateCartQuantity(productId: string, change: number) {
+    const nextCart = cart
+      .map((line) =>
+        line.productId === productId
+          ? { ...line, quantity: line.quantity + change }
+          : line,
+      )
+      .filter((line) => line.quantity > 0);
+    try {
+      saveStoredValue(cartStorageKey, nextCart);
+    } catch (error) {
+      console.error("Could not update the saved cart.", error);
+      showToast("לא הצלחנו לעדכן את הסל.");
+    }
+  }
+
+  function removeFromCart(productId: string) {
+    try {
+      saveStoredValue(
+        cartStorageKey,
+        cart.filter((line) => line.productId !== productId),
+      );
+    } catch (error) {
+      console.error("Could not remove the item from the cart.", error);
+      showToast("לא הצלחנו לעדכן את הסל.");
+    }
+  }
+
+  function toggleFavorite(product: StoreProduct) {
+    const isFavorite = favoriteIds.has(product.id);
+    const nextFavorites = isFavorite
+      ? favorites.filter((id) => id !== product.id)
+      : [...favorites, product.id];
+    try {
+      saveStoredValue(favoritesStorageKey, nextFavorites);
+      showToast(
+        isFavorite
+          ? `${product.name} הוסר מהמועדפים`
+          : `${product.name} נוסף למועדפים`,
+      );
+    } catch (error) {
+      console.error("Could not save favorites.", error);
+      showToast("לא הצלחנו לשמור את המועדפים בדפדפן הזה.");
+    }
+  }
+
+  function productInquiryUrl(product: StoreProduct) {
+    return whatsappHref(`${whatsappIntro} ${product.name}`);
+  }
+
+  const cartWhatsappMessage = [
+    whatsappIntro,
+    "הסל שבחרתי:",
+    ...cart.map(
+      (line) =>
+        `• ${line.name} × ${line.quantity} — ${formatPrice(line.unitPriceInAgorot * line.quantity)}`,
+    ),
+    "",
+    `סה"כ משוער: ${formatPrice(cartTotal)}`,
+    "אשמח לוודא זמינות ואפשרויות משלוח.",
+  ].join("\n");
+
+  return (
+    <main>
+      <div className="announcement-bar">
+        <span>משלוחים באשדוד והסביבה</span>
+        <span className="announcement-divider" aria-hidden="true">
+          ✦
+        </span>
+        <span>איסוף עצמי ללא עלות</span>
+        <span className="announcement-divider" aria-hidden="true">
+          ✦
+        </span>
+        <span>כאן בשבילך, גם בוואטסאפ</span>
+      </div>
+
+      <header className="site-header">
+        <a className="brand" href="#top" aria-label="הסטוק שלי - לדף הבית">
+          <span className="brand-mark">
+            <ShoppingBag size={23} strokeWidth={2.2} />
+          </span>
+          <span className="brand-type">
+            <strong>הסטוק שלי</strong>
+            <small>הדברים הקטנים. המחירים הגדולים.</small>
+          </span>
+        </a>
+        <label className="search-box">
+          <Search size={19} aria-hidden="true" />
+          <span className="sr-only">חיפוש מוצרים</span>
+          <input
+            type="search"
+            placeholder="מה מחפשים היום?"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <kbd>חיפוש</kbd>
+        </label>
+        <div className="header-actions">
+          <a
+            className="contact-link"
+            href={whatsappHref(whatsappIntro)}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="יצירת קשר בוואטסאפ"
+          >
+            <span className="online-dot" />
+            <span>אנחנו כאן</span>
+          </a>
+          <button
+            className={
+              showFavorites ? "favorites-button is-active" : "favorites-button"
+            }
+            type="button"
+            aria-label={`מועדפים, ${favorites.length} פריטים`}
+            aria-pressed={showFavorites}
+            onClick={() => {
+              setShowFavorites((current) => !current);
+              document
+                .getElementById("products")
+                ?.scrollIntoView({ behavior: "smooth" });
+            }}
+          >
+            <Heart size={19} fill={showFavorites ? "currentColor" : "none"} />
+            <span>מועדפים</span>
+            <b>{favorites.length}</b>
+          </button>
+          <button
+            className="cart-button"
+            type="button"
+            aria-label={`סל קניות, ${cartCount} פריטים`}
+            onClick={() => setIsCartOpen(true)}
+          >
+            <ShoppingBag size={20} />
+            <span>הסל שלי</span>
+            <b>{cartCount}</b>
+          </button>
+          <button
+            className="mobile-menu"
+            type="button"
+            aria-label="פתיחת תפריט"
+          >
+            <Menu size={23} />
+          </button>
+        </div>
+      </header>
+
+      <nav className="category-nav" aria-label="קטגוריות מוצרים">
+        <div className="category-nav-inner">
+          {categoryItems.slice(1).map(({ name }) => (
+            <button
+              className={
+                activeCategory === name
+                  ? "nav-category is-active"
+                  : "nav-category"
+              }
+              key={name}
+              onClick={() => {
+                setActiveCategory(name);
+                document
+                  .getElementById("products")
+                  ?.scrollIntoView({ behavior: "smooth" });
+              }}
+              type="button"
+            >
+              {name}
+            </button>
+          ))}
+          <a className="nav-sale" href="#products">
+            כל המבצעים <ArrowLeft size={15} />
+          </a>
+        </div>
+      </nav>
+
+      <section className="hero" id="top" aria-labelledby="hero-title">
+        <div className="hero-copy">
+          <div className="hero-eyebrow">
+            <span /> כל מה שצריך, במקום אחד
+          </div>
+          <h1 id="hero-title">
+            כל מה שצריך. <em>במחיר שכיף.</em>
+          </h1>
+          <p>
+            מוצרים לבית ולמשפחה, במחירים שעושים טוב.
+          </p>
+        </div>
+        <div className="hero-highlight">
+          <span>משלוחים באשדוד והסביבה</span>
+          <span className="hero-highlight-divider" aria-hidden="true" />
+          <span>איסוף עצמי ללא עלות</span>
+        </div>
+      </section>
+
+      <section
+        className="products-section"
+        id="products"
+        aria-labelledby="products-title"
+      >
+        <div className="section-heading products-heading">
+          <div>
+            <span className="eyebrow">שווה לתפוס לפני שנגמר</span>
+            <h2 id="products-title">
+              {showFavorites ? "המוצרים שאהבתם" : "החמים של הסטוק"}
+            </h2>
+          </div>
+          <div className="product-filters" aria-label="סינון לפי קטגוריה">
+            {showFavorites && (
+              <button
+                className="filter-chip active"
+                onClick={() => setShowFavorites(false)}
+                type="button"
+              >
+                מועדפים
+              </button>
+            )}
+            {[
+              { label: "הכל", value: "כל הקטגוריות" },
+              { label: "לבית", value: "כלי בית" },
+              { label: "לילדים", value: "צעצועים ומשחקים" },
+              { label: "מתנות", value: "מתנות" },
+            ].map(({ label, value }) => (
+              <button
+                className={
+                  activeCategory === value
+                    ? "filter-chip active"
+                    : "filter-chip"
+                }
+                key={value}
+                onClick={() => setActiveCategory(value)}
+                type="button"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {isLoadingProducts ? (
+          <div className="empty-results">
+            <PackageOpenIcon /> <p>טוענים את המוצרים...</p>
+          </div>
+        ) : catalogError ? (
+          <div className="empty-results">
+            <Search size={25} />
+            <p>{catalogError}</p>
+          </div>
+        ) : visibleProducts.length ? (
+          <div className="product-grid">
+            {visibleProducts.map((product) => {
+              const displayPrice =
+                product.salePriceInAgorot ?? product.priceInAgorot;
+              const badge =
+                product.salePriceInAgorot !== null
+                  ? "מחיר מבצע"
+                  : product.clubPriceInAgorot !== null
+                    ? "מחיר מועדון"
+                    : "מחיר משתלם";
+              const ProductIcon =
+                categoryIcons[product.category] ?? ShoppingBag;
+
+              return (
+                <article className="product-card" key={product.id}>
+                  <div
+                    className={
+                      product.imageUrl
+                        ? "product-image"
+                        : "product-image has-no-image"
+                    }
+                    role="img"
+                    aria-label={product.name}
+                    style={
+                      product.imageUrl
+                        ? { backgroundImage: `url("${product.imageUrl}")` }
+                        : undefined
+                    }
+                  >
+                    {!product.imageUrl && (
+                      <span className="product-placeholder-icon">
+                        <ProductIcon size={30} strokeWidth={1.7} />
+                      </span>
+                    )}
+                    <span className="product-badge">{badge}</span>
+                    <button
+                      className="quick-view"
+                      type="button"
+                      aria-label={`פרטים על ${product.name}`}
+                      onClick={() =>
+                        window.open(
+                          productInquiryUrl(product),
+                          "_blank",
+                          "noopener,noreferrer",
+                        )
+                      }
+                    >
+                      <ArrowUpLeft size={17} />
+                    </button>
+                    <button
+                      className={
+                        favoriteIds.has(product.id)
+                          ? "favorite-toggle is-active"
+                          : "favorite-toggle"
+                      }
+                      type="button"
+                      aria-label={
+                        favoriteIds.has(product.id)
+                          ? `הסרה מהמועדפים: ${product.name}`
+                          : `הוספה למועדפים: ${product.name}`
+                      }
+                      aria-pressed={favoriteIds.has(product.id)}
+                      onClick={() => toggleFavorite(product)}
+                    >
+                      <Heart
+                        size={18}
+                        fill={
+                          favoriteIds.has(product.id)
+                            ? "currentColor"
+                            : "none"
+                        }
+                      />
+                    </button>
+                  </div>
+                  <div className="product-info">
+                    <span className="product-category">{product.category}</span>
+                    <h3>{product.name}</h3>
+                    <div className="product-bottom">
+                      <div className="product-price">
+                        <strong>{formatPrice(displayPrice)}</strong>
+                        {product.salePriceInAgorot !== null && (
+                          <span className="original-price">
+                            במקום {formatPrice(product.priceInAgorot)}
+                          </span>
+                        )}
+                        {product.clubPriceInAgorot !== null && (
+                          <span>
+                            מועדון {formatPrice(product.clubPriceInAgorot)}
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        className="add-button"
+                        type="button"
+                        onClick={() => addToCart(product)}
+                        aria-label={`הוספת ${product.name} לסל`}
+                      >
+                        <ShoppingBag size={17} />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="empty-results">
+            <Search size={25} />
+            <p>
+              {showFavorites && !favorites.length
+                ? "עוד לא שמרתם מוצרים במועדפים."
+                : showFavorites
+                  ? "אין מוצרים מועדפים שמתאימים לסינון הזה."
+                  : products.length
+                ? "לא מצאנו מוצרים בחיפוש הזה."
+                : "המוצרים החדשים בדרך לחנות."}
+            </p>
+            {(products.length > 0 || showFavorites) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setActiveCategory("כל הקטגוריות");
+                  setShowFavorites(false);
+                }}
+              >
+                ניקוי החיפוש
+              </button>
+            )}
+          </div>
+        )}
+        <div className="catalog-note">
+          המחירים והזמינות מתעדכנים בהתאם למלאי החנות.
+        </div>
+      </section>
+
+      <section className="category-section" aria-labelledby="category-title">
+        <div className="section-heading">
+          <div>
+            <span className="eyebrow">קצת מכל דבר, הרבה מכל טוב</span>
+            <h2 id="category-title">מה בא לכם למצוא?</h2>
+          </div>
+          <a className="text-link" href="#products">
+            לכל המוצרים <ArrowLeft size={16} />
+          </a>
+        </div>
+        <div className="category-list">
+          {categoryItems.slice(1).map(({ name, icon: Icon }, index) => (
+            <button
+              className={`category-tile category-tone-${index + 1}${activeCategory === name ? " selected" : ""}`}
+              key={name}
+              onClick={() => {
+                setActiveCategory(
+                  activeCategory === name ? "כל הקטגוריות" : name,
+                );
+                document
+                  .getElementById("products")
+                  ?.scrollIntoView({ behavior: "smooth" });
+              }}
+              type="button"
+            >
+              <span className="category-icon">
+                <Icon size={23} strokeWidth={1.8} />
+              </span>
+              <span>{name}</span>
+              <ArrowLeft className="category-arrow" size={15} />
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="club-band" aria-labelledby="club-title">
+        <div className="club-sparkle" aria-hidden="true">
+          ✳
+        </div>
+        <div className="club-copy">
+          <span>הסוד של הקונים הקבועים</span>
+          <h2 id="club-title">חברי מועדון קונים חכם יותר.</h2>
+          <p>מחירים מיוחדים, הפתעות קטנות ועדכונים על דברים ששווה לתפוס.</p>
+        </div>
+        <a href="mailto:hello@mystock.co.il" className="club-cta">
+          ספרו לי עוד <ArrowLeft size={17} />
+        </a>
+        <div className="club-mark" aria-hidden="true">
+          ₪
+        </div>
+      </section>
+
+      <footer className="site-footer">
+        <a className="footer-brand" href="#top">
+          הסטוק שלי<span>כאן בשבילך.</span>
+        </a>
+        <p>קונים קרוב. חוסכים בגדול. נתראה באשדוד.</p>
+        <div className="footer-links">
+          <a
+            href={whatsappHref(whatsappIntro)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            וואטסאפ
+          </a>
+          <a href="mailto:hello@mystock.co.il">דברו איתנו</a>
+          <span>א׳–ה׳ | 09:00–19:00</span>
+        </div>
+        <small>© 2026 הסטוק שלי</small>
+      </footer>
+
+      {isCartOpen && (
+        <div className="cart-modal">
+          <button
+            className="cart-backdrop"
+            type="button"
+            aria-label="סגירת הסל"
+            onClick={() => setIsCartOpen(false)}
+          />
+          <section
+            className="cart-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cart-title"
+          >
+            <div className="cart-panel-header">
+              <div>
+                <span className="eyebrow">הבחירות שלכם</span>
+                <h2 id="cart-title">סל הקניות</h2>
+              </div>
+              <button
+                className="cart-close"
+                type="button"
+                aria-label="סגירת הסל"
+                onClick={() => setIsCartOpen(false)}
+              >
+                <X size={21} />
+              </button>
+            </div>
+            {cart.length ? (
+              <>
+                <div className="cart-items">
+                  {cart.map((line) => {
+                    const ProductIcon =
+                      categoryIcons[line.category] ?? ShoppingBag;
+                    return (
+                      <article className="cart-line" key={line.productId}>
+                        <div
+                          className={
+                            line.imageUrl
+                              ? "cart-line-image"
+                              : "cart-line-image is-placeholder"
+                          }
+                          role={line.imageUrl ? "img" : undefined}
+                          aria-label={line.imageUrl ? line.name : undefined}
+                          style={
+                            line.imageUrl
+                              ? {
+                                  backgroundImage: `url("${line.imageUrl}")`,
+                                }
+                              : undefined
+                          }
+                        >
+                          {!line.imageUrl && <ProductIcon size={22} />}
+                        </div>
+                        <div className="cart-line-details">
+                          <span>{line.category}</span>
+                          <h3>{line.name}</h3>
+                          <strong>
+                            {formatPrice(
+                              line.unitPriceInAgorot * line.quantity,
+                            )}
+                          </strong>
+                          <div className="quantity-control">
+                            <button
+                              type="button"
+                              aria-label={`הפחתת כמות ${line.name}`}
+                              onClick={() =>
+                                updateCartQuantity(line.productId, -1)
+                              }
+                            >
+                              <Minus size={14} />
+                            </button>
+                            <span>{line.quantity}</span>
+                            <button
+                              type="button"
+                              aria-label={`הגדלת כמות ${line.name}`}
+                              onClick={() =>
+                                updateCartQuantity(line.productId, 1)
+                              }
+                            >
+                              <Plus size={14} />
+                            </button>
+                          </div>
+                        </div>
+                        <button
+                          className="remove-cart-line"
+                          type="button"
+                          aria-label={`הסרת ${line.name} מהסל`}
+                          onClick={() => removeFromCart(line.productId)}
+                        >
+                          <Trash2 size={17} />
+                        </button>
+                      </article>
+                    );
+                  })}
+                </div>
+                <div className="cart-summary">
+                  <div>
+                    <span>סה״כ משוער</span>
+                    <strong>{formatPrice(cartTotal)}</strong>
+                  </div>
+                  <p>המחיר וזמינות המוצרים יאושרו מול החנות בוואטסאפ.</p>
+                  <a
+                    className="cart-whatsapp"
+                    href={whatsappHref(cartWhatsappMessage)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <MessageCircle size={18} aria-hidden="true" />
+                    שליחת רשימת הסל בוואטסאפ
+                  </a>
+                </div>
+              </>
+            ) : (
+              <div className="cart-empty">
+                <ShoppingBag size={34} />
+                <h3>הסל עדיין מחכה למוצרים</h3>
+                <p>הוסיפו מוצרים, והם יישמרו כאן גם בפעם הבאה.</p>
+                <button type="button" onClick={() => setIsCartOpen(false)}>
+                  ממשיכים לקנות
+                </button>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {notice && (
+        <div className="toast" role="status" aria-live="polite">
+          {notice}
+        </div>
+      )}
+    </main>
+  );
+}
+
+function PackageOpenIcon() {
+  return <ShoppingBag size={25} aria-hidden="true" />;
+}

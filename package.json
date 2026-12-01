@@ -1,0 +1,20 @@
+{
+  "name": "my-stock",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n client,server \"npm:dev --workspace @my-stock/client\" \"npm:dev --workspace @my-stock/server\"",
+    "build": "npm run build --workspaces",
+    "lint": "npm run lint --workspaces",
+    "db:generate": "npm run db:generate --workspace @my-stock/server",
+    "db:migrate": "npm run db:migrate --workspace @my-stock/server",
+    "db:studio": "npm run db:studio --workspace @my-stock/server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

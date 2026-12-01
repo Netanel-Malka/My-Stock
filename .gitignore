@@ -1,0 +1,11 @@
+node_modules/
+.next/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+client/next-env.d.ts
+server/data/products.json
+server/uploads/

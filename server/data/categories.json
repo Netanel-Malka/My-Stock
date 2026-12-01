@@ -1,0 +1,65 @@
+[
+  {
+    "id": "seed-15vXnNeZINeR15nXqg",
+    "name": "כלי בית",
+    "slug": "category-15vXnNeZINeR15nXqg",
+    "createdAt": "2026-10-27T14:45:30.978Z",
+    "updatedAt": "2026-10-27T14:45:30.978Z"
+  },
+  {
+    "id": "seed-15HXnNeV16DXmdedINeV15DXp9eh16HXldeo15nXlg",
+    "name": "בלונים ואקססוריז",
+    "slug": "category-15HXnNeV16DXmdedINeV15DXp9eh16HXldeo15nXlg",
+    "createdAt": "2026-10-27T14:45:30.978Z",
+    "updatedAt": "2026-10-27T14:45:30.978Z"
+  },
+  {
+    "id": "seed-16TXkNeo150g15XXoNeZ16fXmdeV158",
+    "name": "פארם וניקיון",
+    "slug": "category-16TXkNeo150g15XXoNeZ16fXmdeV158",
+    "createdAt": "2026-10-27T14:45:30.978Z",
+    "updatedAt": "2026-10-27T14:45:30.978Z"
+  },
+  {
+    "id": "seed-15nXpteZ16jXlCDXldeb16rXmdeR15Q",
+    "name": "יצירה וכתיבה",
+    "slug": "category-15nXpteZ16jXlCDXldeb16rXmdeR15Q",
+    "createdAt": "2026-10-27T14:45:30.978Z",
+    "updatedAt": "2026-10-27T14:45:30.978Z"
+  },
+  {
+    "id": "seed-15fXkyDXpNei157XmQ",
+    "name": "חד פעמי",
+    "slug": "category-15fXkyDXpNei157XmQ",
+    "createdAt": "2026-10-27T14:45:30.978Z",
+    "updatedAt": "2026-10-27T14:45:30.978Z"
+  },
+  {
+    "id": "seed-16bXotem15XXoteZ150g15XXntep15fXp9eZ150",
+    "name": "צעצועים ומשחקים",
+    "slug": "category-16bXotem15XXoteZ150g15XXntep15fXp9eZ150",
+    "createdAt": "2026-10-27T14:45:30.978Z",
+    "updatedAt": "2026-10-27T14:45:30.978Z"
+  },
+  {
+    "id": "seed-157Xqteg15XXqg",
+    "name": "מתנות",
+    "slug": "category-157Xqteg15XXqg",
+    "createdAt": "2026-10-27T14:45:30.978Z",
+    "updatedAt": "2026-10-27T14:45:30.978Z"
+  },
+  {
+    "id": "a887ef64-c1e6-4950-aa3a-9278903379d3",
+    "name": "בית",
+    "slug": "category-15HXmdeq",
+    "createdAt": "2026-10-27T16:05:50.060Z",
+    "updatedAt": "2026-10-27T16:05:50.060Z"
+  },
+  {
+    "id": "d8d00575-f528-40dd-a038-4ef091713022",
+    "name": "נתי",
+    "slug": "category-16DXqteZ",
+    "createdAt": "2026-10-27T16:07:04.565Z",
+    "updatedAt": "2026-10-27T16:07:04.565Z"
+  }
+]
