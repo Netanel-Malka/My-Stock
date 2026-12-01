@@ -10,6 +10,7 @@ const allowedOrigins = (process.env.CLIENT_ORIGIN ?? "http://localhost:3000")
 
 app.disable("x-powered-by");
 app.use(cors({ origin: allowedOrigins, credentials: true }));
+app.use("/api/v1/payments/webhooks", express.raw({ type: "application/json" }));
 app.use(express.json({ limit: "1mb" }));
 app.use("/uploads", express.static(path.resolve(process.cwd(), "uploads")));
 app.use("/api/v1", apiRoutes);

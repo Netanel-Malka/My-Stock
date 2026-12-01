@@ -139,6 +139,7 @@ export default function Home() {
   const [onlyInStock, setOnlyInStock] = useState(false);
   const [showFavorites, setShowFavorites] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isCheckoutLoading, setIsCheckoutLoading] = useState(false);
   const [notice, setNotice] = useState("");
   const [products, setProducts] = useState<StoreProduct[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
@@ -214,6 +215,21 @@ export default function Home() {
       controller.abort();
     };
   }, [activeCategory, maxPrice, minPrice, onlyInStock, search, sort]);
+
+  useEffect(() => {
+    const status = new URLSearchParams(window.location.search).get("payment");
+    if (status === "success") {
+      showToast("הועברנו חזרה מהספק. אישור התשלום יתקבל בwebhook.");
+    } else if (status === "cancelled") {
+      showToast("התשלום בוטל. הסל נשמר באתר.");
+    }
+    if (status) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("payment");
+      url.searchParams.delete("session");
+      window.history.replaceState({}, "", url);
+    }
+  }, []);
 
   const visibleProducts = useMemo(() => {
     return showFavorites
@@ -318,6 +334,44 @@ export default function Home() {
 
   function productInquiryUrl(product: StoreProduct) {
     return whatsappHref(`${whatsappIntro} ${product.name}`);
+  }
+
+  async function startCheckout() {
+    if (!cart.length || isCheckoutLoading) return;
+    setIsCheckoutLoading(true);
+    try {
+      const response = await fetch(`${apiBase}/payments/checkout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lines: cart.map((line) => ({
+            productId: line.productId,
+            quantity: line.quantity,
+          })),
+        }),
+      });
+      const result = await response.json() as {
+        data?: { redirectUrl?: string };
+        error?: string;
+        code?: string;
+      };
+      if (!response.ok || !result.data?.redirectUrl) {
+        throw new Error(
+          result.code === "PAYMENTS_DISABLED"
+            ? "תשלום אונליין יופעל לאחר בחירת ספק וקבלת מפתחות ההגדרה."
+            : result.error ?? "לא הצלחנו לפתוח את תהליך התשלום.",
+        );
+      }
+      window.location.assign(result.data.redirectUrl);
+    } catch (error) {
+      showToast(
+        error instanceof Error
+          ? error.message
+          : "לא הצלחנו לפתוח את תהליך התשלום.",
+      );
+    } finally {
+      setIsCheckoutLoading(false);
+    }
   }
 
   const cartWhatsappMessage = [
@@ -882,7 +936,15 @@ export default function Home() {
                     <span>סה״כ משוער</span>
                     <strong>{formatPrice(cartTotal)}</strong>
                   </div>
-                  <p>המחיר וזמינות המוצרים יאושרו מול החנות בוואטסאפ.</p>
+                  <p>התשלום מאומת מול מלאי החנות לפני הפניית הלקוח לספק.</p>
+                  <button
+                    className="cart-checkout"
+                    type="button"
+                    disabled={isCheckoutLoading}
+                    onClick={startCheckout}
+                  >
+                    {isCheckoutLoading ? "פותחים תשלום..." : "לתשלום מאובטח"}
+                  </button>
                   <a
                     className="cart-whatsapp"
                     href={whatsappHref(cartWhatsappMessage)}

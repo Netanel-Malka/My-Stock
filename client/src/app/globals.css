@@ -960,6 +960,24 @@ a {
   font-size: 11px;
   line-height: 1.6;
 }
+.cart-checkout {
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 8px;
+  border: 0;
+  background: var(--magenta);
+  color: white;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 750;
+}
+.cart-checkout:hover {
+  background: #c91f62;
+}
+.cart-checkout:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
 .cart-whatsapp {
   min-height: 48px;
   display: flex;

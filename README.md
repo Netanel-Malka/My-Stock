@@ -12,6 +12,7 @@ My Stock is a Hebrew-language e-commerce monorepo built with Next.js and Express
 - Product and category management in the admin panel
 - JSON file storage for local development
 - PostgreSQL support through Prisma
+- Provider-neutral server-side payment checkout architecture
 
 ## Tech Stack
 
@@ -91,6 +92,28 @@ Open Prisma Studio with:
 ```bash
 npm run db:studio
 ```
+
+## Payment Setup
+
+Payments are disabled by default. The server validates cart quantities and prices before creating a checkout session, and payment secrets are read only from environment variables.
+
+The payment variables are:
+
+```dotenv
+PAYMENT_PROVIDER=disabled
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+```
+
+Set `PAYMENT_PROVIDER=stripe` to enable the Stripe adapter. Configure `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in `server/.env`; never commit either value.
+
+When Stripe is enabled, the webhook URL is:
+
+```text
+https://your-api-domain/api/v1/payments/webhooks/stripe
+```
+
+Stripe's provider is an adapter rather than a direct frontend integration. Before production, add persistent order creation and fulfillment processing in the webhook handler.
 
 ## Project Structure
 
