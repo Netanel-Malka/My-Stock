@@ -1,37 +1,129 @@
-# הסטוק שלי
+# My Stock
 
-חנות אונליין בעברית, במבנה Monorepo עם ממשק Next.js ושרת Express נפרד.
+My Stock is a Hebrew-language e-commerce monorepo built with Next.js and Express. It includes a customer storefront and an administration panel for managing products and categories.
 
-## דרישות
+## Features
 
-- Node.js 20.19 ומעלה
-- npm 10 ומעלה
+- Responsive storefront
+- Product browsing and category filtering
+- Favorites and guest cart stored in browser local storage
+- WhatsApp inquiry sharing
+- Product and category management in the admin panel
+- JSON file storage for local development
+- PostgreSQL support through Prisma
 
-## הפעלה מקומית
+## Tech Stack
 
-1. התקינו את התלויות: `npm install`
-2. הגדירו ב-`server/.env` את `ADMIN_USERNAME` ואת `ADMIN_PASSWORD` עבור חשבון הניהול המקומי. הקובץ מוחרג מ-Git.
-3. השאירו את `DATABASE_URL` ריק כדי להשתמש באחסון JSON מקומי, או הגדירו PostgreSQL אם הוא זמין.
-4. הפעילו את שתי האפליקציות יחד עם `npm run dev`.
+- **Frontend:** Next.js App Router, React, TypeScript, and Tailwind CSS
+- **Backend:** Express, TypeScript, Prisma, and PostgreSQL
+- **Local development:** JSON repositories and npm workspaces
 
-החנות זמינה בכתובת `http://localhost:3000`, ממשק הניהול בכתובת `http://localhost:3000/admin`, וה-API בכתובת `http://localhost:4000/api/v1`.
+## Prerequisites
 
-במנהל אפשר להוסיף, לערוך ולהסיר מוצרים וקטגוריות. שינוי שם קטגוריה מעדכן את שיוך המוצרים; מחיקת קטגוריה עם מוצרים דורשת בחירת קטגוריה חלופית. קטגוריות המנהל מוצגות גם בסינון החנות.
+- Node.js 20.19 or newer
+- npm 10 or newer
+- PostgreSQL only when using database storage
 
-בחנות אפשר לשמור מוצרים במועדפים ולנהל סל קניות גם כאורחים. הסל והמועדפים נשמרים באחסון המקומי של הדפדפן, ולכן זמינים באותו דפדפן ומכשיר בלבד. אפשר לשלוח את הסל כהודעת בירור לוואטסאפ; תשלום בכרטיס אינו מחובר עדיין.
+## Getting Started
 
-בקובץ `server/data/products.example.json` יש שישה מוצרי דוגמה לבדיקה עם מק"ט שמתחיל ב-`TEST-`. באחסון JSON מקומי הם נטענים כשעדיין אין `products.json`; לאחר יצירת הקובץ, נתוני המוצרים נשמרים בו. קובץ הנתונים המקומי מוחרג מ-Git.
+Install all workspace dependencies from the repository root:
 
-להפעלת PostgreSQL, הגדירו `DATABASE_URL` ב-`server/.env`, צרו את מסד הנתונים והריצו `npm run db:generate` ואז `npm run db:migrate`.
+```bash
+npm install
+```
 
-## מבנה
+Copy the example environment file:
 
-- `client/` - Next.js App Router, TypeScript ו-Tailwind CSS.
-- `server/src/domain/` - ישויות וממשקי תחום.
-- `server/src/application/` - תרחישי שימוש.
-- `server/src/infrastructure/` - Prisma ומימושי מאגרים.
-- `server/src/presentation/` - Express, routes ו-controllers.
+```bash
+cp .env.example server/.env
+```
 
-## לפני פריסה
+On Windows PowerShell, use:
 
-יש להחליף את פרטי חשבון הדמו, להגדיר `ADMIN_SESSION_SECRET` אקראי באורך 32 תווים לפחות, ולהגדיר `DATABASE_URL` למסד PostgreSQL. ספקי סליקה, הודעות, אחסון תמונות ותנאי משלוח/מועדון דורשים פרטי ספק ועסק לפני הפעלה.
+```powershell
+Copy-Item .env.example server/.env
+```
+
+Configure the values in `server/.env`:
+
+```dotenv
+DATABASE_URL=
+PORT=4000
+CLIENT_ORIGIN=http://localhost:3000
+NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1
+ADMIN_USERNAME=replace-with-admin-name
+ADMIN_PASSWORD=replace-with-a-strong-password
+ADMIN_SESSION_SECRET=replace-with-a-random-secret-at-least-32-characters
+API_PUBLIC_URL=http://localhost:4000
+```
+
+Start both applications:
+
+```bash
+npm run dev
+```
+
+The services run at:
+
+- Storefront: `http://localhost:3000`
+- Admin panel: `http://localhost:3000/admin`
+- API: `http://localhost:4000/api/v1`
+
+## Data Storage
+
+By default, the server uses local JSON files:
+
+- `server/data/products.json`
+- `server/data/categories.json`
+
+If `products.json` does not exist, the server initializes it from `server/data/products.example.json`. The runtime `products.json` file is excluded from Git.
+
+To use PostgreSQL, set `DATABASE_URL` in `server/.env`, create the database, and run:
+
+```bash
+npm run db:generate
+npm run db:migrate
+```
+
+Open Prisma Studio with:
+
+```bash
+npm run db:studio
+```
+
+## Project Structure
+
+```text
+client/                 Next.js storefront and admin panel
+server/src/domain/      Entities and domain interfaces
+server/src/application/ Application use cases
+server/src/infrastructure/ Database and repository implementations
+server/src/presentation/ Express routes and controllers
+server/prisma/          Prisma schema
+server/data/            Local JSON data files
+```
+
+## Available Commands
+
+Run these commands from the repository root:
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the client and server in development mode |
+| `npm run build` | Build both workspaces |
+| `npm run lint` | Lint both workspaces |
+| `npm run db:generate` | Generate the Prisma client |
+| `npm run db:migrate` | Create and apply a development migration |
+| `npm run db:studio` | Open Prisma Studio |
+
+## Production Checklist
+
+Before deploying:
+
+- Replace demo admin credentials.
+- Use a strong `ADMIN_SESSION_SECRET` of at least 32 characters.
+- Configure `DATABASE_URL` for PostgreSQL.
+- Set the production `CLIENT_ORIGIN` and `API_PUBLIC_URL` values.
+- Replace test product data and test SKUs.
+- Configure an external image storage service if needed.
+- Integrate the payment and delivery providers used by the business.
