@@ -1,9 +1,12 @@
-import type { ProductRepository } from "../../domain/interfaces/product-repository.js";
+import type {
+  ProductQuery,
+  ProductRepository,
+} from "../../domain/interfaces/product-repository.js";
 
 export class ListProducts {
   constructor(private readonly products: ProductRepository) {}
 
-  execute() {
-    return this.products.listActive();
+  execute(query?: ProductQuery) {
+    return this.products.listActive(query);
   }
 }

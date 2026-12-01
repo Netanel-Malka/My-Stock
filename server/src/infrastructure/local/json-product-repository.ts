@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Product, ProductInput } from "../../domain/entities/product.js";
-import type { ProductRepository } from "../../domain/interfaces/product-repository.js";
+import type {
+  ProductQuery,
+  ProductRepository,
+} from "../../domain/interfaces/product-repository.js";
+import { filterAndSortProducts } from "../../domain/product-query.js";
 
 export class JsonProductRepository implements ProductRepository {
   private writeQueue: Promise<void> = Promise.resolve();
@@ -12,8 +16,9 @@ export class JsonProductRepository implements ProductRepository {
     private readonly exampleFilePath: string,
   ) {}
 
-  async listActive() {
-    return (await this.read()).filter((product) => product.isActive);
+  async listActive(query: ProductQuery = {}) {
+    const products = (await this.read()).filter((product) => product.isActive);
+    return filterAndSortProducts(products, query);
   }
 
   async listAll() {

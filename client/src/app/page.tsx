@@ -133,6 +133,10 @@ function formatPrice(agorot: number) {
 export default function Home() {
   const [activeCategory, setActiveCategory] = useState("כל הקטגוריות");
   const [search, setSearch] = useState("");
+  const [sort, setSort] = useState("newest");
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [onlyInStock, setOnlyInStock] = useState(false);
   const [showFavorites, setShowFavorites] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [notice, setNotice] = useState("");
@@ -166,17 +170,27 @@ export default function Home() {
 
   useEffect(() => {
     const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      const productParams = new URLSearchParams();
+      if (search.trim()) productParams.set("search", search.trim());
+      if (activeCategory !== "כל הקטגוריות") {
+        productParams.set("category", activeCategory);
+      }
+      if (minPrice) productParams.set("minPrice", minPrice);
+      if (maxPrice) productParams.set("maxPrice", maxPrice);
+      if (onlyInStock) productParams.set("inStock", "true");
+      productParams.set("sort", sort);
 
-    Promise.all([
-      fetch(`${apiBase}/products`, {
-        signal: controller.signal,
-        cache: "no-store",
-      }),
-      fetch(`${apiBase}/categories`, {
-        signal: controller.signal,
-        cache: "no-store",
-      }),
-    ])
+      Promise.all([
+        fetch(`${apiBase}/products?${productParams}`, {
+          signal: controller.signal,
+          cache: "no-store",
+        }),
+        fetch(`${apiBase}/categories`, {
+          signal: controller.signal,
+          cache: "no-store",
+        }),
+      ])
       .then(async ([productResponse, categoryResponse]) => {
         if (!productResponse.ok || !categoryResponse.ok) {
           throw new Error("לא ניתן לטעון את הקטלוג כרגע");
@@ -193,26 +207,19 @@ export default function Home() {
         setCatalogError("לא ניתן לטעון את המוצרים כרגע. נסו לרענן את העמוד.");
       })
       .finally(() => setIsLoadingProducts(false));
+    }, search ? 250 : 0);
 
-    return () => controller.abort();
-  }, []);
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [activeCategory, maxPrice, minPrice, onlyInStock, search, sort]);
 
   const visibleProducts = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase("he");
-    return products.filter((product) => {
-      const matchesCategory =
-        activeCategory === "כל הקטגוריות" ||
-        product.category === activeCategory;
-      const matchesSearch =
-        !query ||
-        `${product.name} ${product.category}`
-          .toLocaleLowerCase("he")
-          .includes(query);
-      const matchesFavorites =
-        !showFavorites || favoriteIds.has(product.id);
-      return matchesCategory && matchesSearch && matchesFavorites;
-    });
-  }, [activeCategory, favoriteIds, products, search, showFavorites]);
+    return showFavorites
+      ? products.filter((product) => favoriteIds.has(product.id))
+      : products;
+  }, [favoriteIds, products, showFavorites]);
 
   const categoryItems = useMemo(
     () => [
@@ -479,9 +486,7 @@ export default function Home() {
             )}
             {[
               { label: "הכל", value: "כל הקטגוריות" },
-              { label: "לבית", value: "כלי בית" },
-              { label: "לילדים", value: "צעצועים ומשחקים" },
-              { label: "מתנות", value: "מתנות" },
+              ...categories.map((name) => ({ label: name, value: name })),
             ].map(({ label, value }) => (
               <button
                 className={
@@ -497,6 +502,67 @@ export default function Home() {
               </button>
             ))}
           </div>
+        </div>
+        <div className="catalog-controls" aria-label="כלי חיפוש ומיון">
+          <label>
+            <span>מיון</span>
+            <select value={sort} onChange={(event) => setSort(event.target.value)}>
+              <option value="newest">חדש ביותר</option>
+              <option value="oldest">ישן ביותר</option>
+              <option value="name-asc">שם: א׳ עד ת׳</option>
+              <option value="name-desc">שם: ת׳ עד א׳</option>
+              <option value="price-asc">מחיר: נמוך לגבוה</option>
+              <option value="price-desc">מחיר: גבוה לנמוך</option>
+            </select>
+          </label>
+          <label>
+            <span>מחיר מינימלי</span>
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="1"
+              placeholder="₪"
+              value={minPrice}
+              onChange={(event) => setMinPrice(event.target.value)}
+            />
+          </label>
+          <label>
+            <span>מחיר מקסימלי</span>
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="1"
+              placeholder="₪"
+              value={maxPrice}
+              onChange={(event) => setMaxPrice(event.target.value)}
+            />
+          </label>
+          <label className="stock-filter">
+            <input
+              type="checkbox"
+              checked={onlyInStock}
+              onChange={(event) => setOnlyInStock(event.target.checked)}
+            />
+            <span>מוצרים במלאי בלבד</span>
+          </label>
+          {(search || minPrice || maxPrice || onlyInStock || activeCategory !== "כל הקטגוריות") && (
+            <button
+              className="clear-filters"
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setMinPrice("");
+                setMaxPrice("");
+                setOnlyInStock(false);
+                setActiveCategory("כל הקטגוריות");
+                setSort("newest");
+              }}
+            >
+              ניקוי סינון
+            </button>
+          )}
         </div>
         {isLoadingProducts ? (
           <div className="empty-results">

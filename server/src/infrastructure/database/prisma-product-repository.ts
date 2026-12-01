@@ -1,11 +1,16 @@
 import type { Prisma } from "@prisma/client";
-import type { ProductRepository } from "../../domain/interfaces/product-repository.js";
+import type {
+  ProductQuery,
+  ProductRepository,
+} from "../../domain/interfaces/product-repository.js";
+import { filterAndSortProducts } from "../../domain/product-query.js";
 import type { Product, ProductInput } from "../../domain/entities/product.js";
 import { prisma } from "./prisma.js";
 
 export class PrismaProductRepository implements ProductRepository {
-  async listActive() {
-    return this.list({ isActive: true });
+  async listActive(query: ProductQuery = {}) {
+    const products = await this.list({ isActive: true });
+    return filterAndSortProducts(products, query);
   }
 
   async listAll() {

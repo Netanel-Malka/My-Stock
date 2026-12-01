@@ -475,6 +475,59 @@ a {
   background: var(--teal);
   color: white;
 }
+.catalog-controls {
+  min-height: 58px;
+  margin: 16px 0;
+  padding: 9px;
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.catalog-controls label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.catalog-controls select,
+.catalog-controls input[type="number"] {
+  height: 38px;
+  min-width: 128px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  padding: 0 10px;
+  outline: none;
+}
+.catalog-controls select:focus,
+.catalog-controls input[type="number"]:focus {
+  border-color: var(--teal);
+}
+.catalog-controls .stock-filter {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.stock-filter input {
+  accent-color: var(--teal);
+}
+.clear-filters {
+  height: 38px;
+  margin-right: auto;
+  border: 0;
+  background: transparent;
+  color: var(--teal);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+}
 .product-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1142,6 +1195,23 @@ a {
     width: 100%;
     overflow-x: auto;
     padding-bottom: 3px;
+  }
+  .catalog-controls {
+    align-items: stretch;
+    flex-wrap: wrap;
+  }
+  .catalog-controls label {
+    flex: 1 1 140px;
+  }
+  .catalog-controls select,
+  .catalog-controls input[type="number"] {
+    width: 100%;
+  }
+  .catalog-controls .stock-filter {
+    flex: 1 1 100%;
+  }
+  .clear-filters {
+    margin-right: 0;
   }
   .filter-chip {
     flex: 0 0 auto;
