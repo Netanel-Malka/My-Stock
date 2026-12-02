@@ -30,6 +30,26 @@ const cartStorageKey = "my-stock-cart-v1";
 const favoritesStorageKey = "my-stock-favorites-v1";
 const storageChangeEvent = "my-stock-storage-change";
 const whatsappIntro = "הגעתי מהאתר אני רוצה לברר על";
+const heroSlides = [
+  {
+    eyebrow: "כל מה שצריך, במקום אחד",
+    title: "כל מה שצריך.",
+    accent: "במחיר שכיף.",
+    text: "מוצרים לבית ולמשפחה, במחירים שעושים טוב.",
+  },
+  {
+    eyebrow: "דברים חדשים נכנסים לסטוק",
+    title: "גילוי קטן.",
+    accent: "מחיר גדול.",
+    text: "הסתכלו במה שהגיע עכשיו, לפני שזה נגמר.",
+  },
+  {
+    eyebrow: "מוכן לאירוע הבא",
+    title: "בלונים, מתנות",
+    accent: "ורעיונות מיוחדים.",
+    text: "הכל לאירוח שמרגיש אישי ומוציא את החיוך.",
+  },
+];
 
 const categoryIcons: Record<string, typeof House> = {
   "כלי בית": House,
@@ -43,11 +63,14 @@ const categoryIcons: Record<string, typeof House> = {
 type StoreProduct = {
   id: string;
   name: string;
+  description: string | null;
+  sku: string | null;
   category: string;
   imageUrl: string | null;
   priceInAgorot: number;
   salePriceInAgorot: number | null;
   clubPriceInAgorot: number | null;
+  stockQuantity: number;
 };
 
 type CartLine = {
@@ -141,6 +164,9 @@ export default function Home() {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutLoading, setIsCheckoutLoading] = useState(false);
   const [notice, setNotice] = useState("");
+  const [quickViewProduct, setQuickViewProduct] =
+    useState<StoreProduct | null>(null);
+  const [heroSlide, setHeroSlide] = useState(0);
   const [products, setProducts] = useState<StoreProduct[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [isLoadingProducts, setIsLoadingProducts] = useState(true);
@@ -229,6 +255,25 @@ export default function Home() {
       url.searchParams.delete("session");
       window.history.replaceState({}, "", url);
     }
+  }, []);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const interval = window.setInterval(
+      () => setHeroSlide((current) => (current + 1) % heroSlides.length),
+      7000,
+    );
+    return () => window.clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    function closeModals(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setQuickViewProduct(null);
+      setIsCartOpen(false);
+    }
+    window.addEventListener("keydown", closeModals);
+    return () => window.removeEventListener("keydown", closeModals);
   }, []);
 
   const visibleProducts = useMemo(() => {
@@ -500,21 +545,76 @@ export default function Home() {
       <section className="hero" id="top" aria-labelledby="hero-title">
         <div className="hero-copy">
           <div className="hero-eyebrow">
-            <span /> כל מה שצריך, במקום אחד
+            <span /> {heroSlides[heroSlide].eyebrow}
           </div>
           <h1 id="hero-title">
-            כל מה שצריך. <em>במחיר שכיף.</em>
+            {heroSlides[heroSlide].title}{" "}
+            <em>{heroSlides[heroSlide].accent}</em>
           </h1>
-          <p>
-            מוצרים לבית ולמשפחה, במחירים שעושים טוב.
-          </p>
+          <p>{heroSlides[heroSlide].text}</p>
         </div>
         <div className="hero-highlight">
           <span>משלוחים באשדוד והסביבה</span>
           <span className="hero-highlight-divider" aria-hidden="true" />
           <span>איסוף עצמי ללא עלות</span>
         </div>
+        <div className="hero-dots" aria-label="בחירת באנר">
+          {heroSlides.map((slide, index) => (
+            <button
+              key={slide.title}
+              type="button"
+              className={heroSlide === index ? "active" : ""}
+              aria-label={`הצגת באנר ${index + 1}`}
+              aria-pressed={heroSlide === index}
+              onClick={() => setHeroSlide(index)}
+            />
+          ))}
+        </div>
       </section>
+
+      {products.length > 0 && (
+        <section className="recommendations" aria-labelledby="recommendations-title">
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">נבחרו במיוחד בשבילכם</span>
+              <h2 id="recommendations-title">כדאי להתפנק</h2>
+            </div>
+          </div>
+          <div className="recommendation-grid">
+            {products.slice(0, 4).map((product) => (
+              <button
+                className="recommendation-card"
+                key={product.id}
+                type="button"
+                onClick={() => setQuickViewProduct(product)}
+              >
+                <span
+                  className={
+                    product.imageUrl
+                      ? "recommendation-image"
+                      : "recommendation-image recommendation-placeholder"
+                  }
+                  style={
+                    product.imageUrl
+                      ? { backgroundImage: `url("${product.imageUrl}")` }
+                      : undefined
+                  }
+                />
+                <span className="recommendation-copy">
+                  <small>{product.category}</small>
+                  <strong>{product.name}</strong>
+                  <b>
+                    {formatPrice(
+                      product.salePriceInAgorot ?? product.priceInAgorot,
+                    )}
+                  </b>
+                </span>
+                <ArrowUpLeft size={18} />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section
         className="products-section"
@@ -667,13 +767,7 @@ export default function Home() {
                       className="quick-view"
                       type="button"
                       aria-label={`פרטים על ${product.name}`}
-                      onClick={() =>
-                        window.open(
-                          productInquiryUrl(product),
-                          "_blank",
-                          "noopener,noreferrer",
-                        )
-                      }
+                      onClick={() => setQuickViewProduct(product)}
                     >
                       <ArrowUpLeft size={17} />
                     </button>
@@ -834,6 +928,83 @@ export default function Home() {
         </div>
         <small>© 2026 הסטוק שלי</small>
       </footer>
+
+      {quickViewProduct && (
+        <div className="quick-view-modal" role="dialog" aria-modal="true">
+          <button
+            className="quick-view-backdrop"
+            type="button"
+            aria-label="סגירת פרטי המוצר"
+            onClick={() => setQuickViewProduct(null)}
+          />
+          <section className="quick-view-panel">
+            <button
+              className="quick-view-close"
+              type="button"
+              aria-label="סגירה"
+              onClick={() => setQuickViewProduct(null)}
+            >
+              <X size={20} />
+            </button>
+            <div
+              className={
+                quickViewProduct.imageUrl
+                  ? "quick-view-image"
+                  : "quick-view-image quick-view-placeholder"
+              }
+              style={
+                quickViewProduct.imageUrl
+                  ? { backgroundImage: `url("${quickViewProduct.imageUrl}")` }
+                  : undefined
+              }
+            >
+              {!quickViewProduct.imageUrl && (
+                <ShoppingBag size={56} strokeWidth={1.4} />
+              )}
+            </div>
+            <div className="quick-view-copy">
+              <span className="quick-view-category">
+                {quickViewProduct.category}
+              </span>
+              <h2>{quickViewProduct.name}</h2>
+              {quickViewProduct.description && (
+                <p>{quickViewProduct.description}</p>
+              )}
+              <div className="quick-view-meta">
+                {quickViewProduct.sku && <span>מק״ט: {quickViewProduct.sku}</span>}
+                <span>
+                  {quickViewProduct.stockQuantity > 0
+                    ? `במלאי • ${quickViewProduct.stockQuantity} יחידות`
+                    : "אזל מהמלאי"}
+                </span>
+              </div>
+              <div className="quick-view-price">
+                <strong>
+                  {formatPrice(
+                    quickViewProduct.salePriceInAgorot ??
+                      quickViewProduct.priceInAgorot,
+                  )}
+                </strong>
+                {quickViewProduct.salePriceInAgorot !== null && (
+                  <del>{formatPrice(quickViewProduct.priceInAgorot)}</del>
+                )}
+              </div>
+              <button
+                className="quick-view-add"
+                type="button"
+                disabled={quickViewProduct.stockQuantity <= 0}
+                onClick={() => {
+                  addToCart(quickViewProduct);
+                  setQuickViewProduct(null);
+                }}
+              >
+                <ShoppingBag size={18} />
+                הוספה לסל
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       {isCartOpen && (
         <div className="cart-modal">

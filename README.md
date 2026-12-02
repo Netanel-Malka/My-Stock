@@ -7,6 +7,8 @@ My Stock is a Hebrew-language e-commerce monorepo built with Next.js and Express
 - Responsive storefront
 - Product browsing and category filtering
 - Product search, price filtering, stock filtering, and sorting
+- Dynamic home banners, curated recommendations, and animated product cards
+- Quick-view product dialogs with stock and product details
 - Favorites and guest cart stored in browser local storage
 - WhatsApp inquiry sharing
 - Product and category management in the admin panel
