@@ -281,6 +281,15 @@ export default function Home() {
       ? products.filter((product) => favoriteIds.has(product.id))
       : products;
   }, [favoriteIds, products, showFavorites]);
+  const saleProducts = useMemo(
+    () =>
+      products.filter(
+        (product): product is StoreProduct & { salePriceInAgorot: number } =>
+          product.salePriceInAgorot !== null &&
+          product.salePriceInAgorot < product.priceInAgorot,
+      ),
+    [products],
+  );
 
   const categoryItems = useMemo(
     () => [
@@ -571,6 +580,42 @@ export default function Home() {
           ))}
         </div>
       </section>
+
+      {saleProducts.length > 0 && (
+        <section className="deals-strip" aria-label="מבצעים בחנות">
+          <div className="deals-heading">
+            <Sparkles size={16} aria-hidden="true" />
+            <span>תפסנו לכם מחיר</span>
+          </div>
+          <div className="deals-window">
+            <div className="deals-track" aria-hidden="true">
+              {[0, 1].map((copy) => (
+                <div className="deals-group" key={copy}>
+                  {saleProducts.map((product) => (
+                    <span className="deal-item" key={`${copy}-${product.id}`}>
+                      <span className="deal-sparkle">✦</span>
+                      <strong>{product.name}</strong>
+                      <span className="deal-price">
+                        {formatPrice(product.salePriceInAgorot)}
+                      </span>
+                      <del>{formatPrice(product.priceInAgorot)}</del>
+                    </span>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+          <ul className="sr-only">
+            {saleProducts.map((product) => (
+              <li key={product.id}>
+                {product.name}: עכשיו{" "}
+                {formatPrice(product.salePriceInAgorot)} במקום{" "}
+                {formatPrice(product.priceInAgorot)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {products.length > 0 && (
         <section className="recommendations" aria-labelledby="recommendations-title">
