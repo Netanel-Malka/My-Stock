@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
   ArrowDownUp,
   ArrowRight,
@@ -138,14 +139,9 @@ export default function AdminPage() {
   }, []);
 
   useEffect(() => {
-    if (!imageFile) {
-      setImagePreview(draft.imageUrl);
-      return;
-    }
-    const preview = URL.createObjectURL(imageFile);
-    setImagePreview(preview);
-    return () => URL.revokeObjectURL(preview);
-  }, [draft.imageUrl, imageFile]);
+    if (!imagePreview.startsWith("blob:")) return;
+    return () => URL.revokeObjectURL(imagePreview);
+  }, [imagePreview]);
 
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("he");
@@ -228,6 +224,7 @@ export default function AdminPage() {
     setEditingProduct(null);
     setDraft({ ...emptyDraft, category: categories[0].name });
     setImageFile(null);
+    setImagePreview("");
     setError("");
     setEditorOpen(true);
   }
@@ -247,6 +244,7 @@ export default function AdminPage() {
       isActive: product.isActive,
     });
     setImageFile(null);
+    setImagePreview(product.imageUrl ?? "");
     setError("");
     setEditorOpen(true);
   }
@@ -293,6 +291,7 @@ export default function AdminPage() {
       await loadProducts();
       setEditorOpen(false);
       setImageFile(null);
+      setImagePreview(imageUrl);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "שמירת המוצר נכשלה");
     } finally {
@@ -328,9 +327,9 @@ export default function AdminPage() {
   if (mode === "login") {
     return (
       <main className="admin-login" dir="rtl">
-        <a className="login-back" href="/">
+        <Link className="login-back" href="/">
           <ArrowRight size={17} /> חזרה לחנות
-        </a>
+        </Link>
         <section className="login-panel" aria-labelledby="login-title">
           <div className="login-mark">
             <Package size={23} />
@@ -388,7 +387,7 @@ export default function AdminPage() {
   return (
     <main className="admin-shell" dir="rtl">
       <aside className="admin-sidebar">
-        <a className="admin-brand" href="/">
+        <Link className="admin-brand" href="/">
           <span className="admin-brand-icon">
             <Package size={20} />
           </span>
@@ -396,7 +395,7 @@ export default function AdminPage() {
             <strong>הסטוק שלי</strong>
             <small>מרכז ניהול</small>
           </span>
-        </a>
+        </Link>
         <div className="sidebar-label">ניהול החנות</div>
         <nav className="sidebar-nav" aria-label="ניווט במנהל">
           <button
@@ -426,14 +425,14 @@ export default function AdminPage() {
             <b>{categories.length}</b>
           </button>
         </nav>
-        <a
+        <Link
           className="sidebar-store-link"
           href="/"
           target="_blank"
           rel="noreferrer"
         >
           פתיחת החנות <ArrowRight size={15} />
-        </a>
+        </Link>
         <div className="sidebar-bottom">
           <span className="admin-avatar">
             {username.slice(0, 1).toLocaleUpperCase("he")}
@@ -774,7 +773,7 @@ export default function AdminPage() {
             <span>
               <ShieldCheck size={15} /> אזור ניהול מאובטח
             </span>
-            <a href="/">חזרה לחנות</a>
+            <Link href="/">חזרה לחנות</Link>
           </footer>
         </div>
       </section>
@@ -888,9 +887,13 @@ export default function AdminPage() {
                   id="product-image-input"
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
-                  onChange={(event) =>
-                    setImageFile(event.target.files?.[0] ?? null)
-                  }
+                  onChange={(event) => {
+                    const file = event.target.files?.[0] ?? null;
+                    setImageFile(file);
+                    setImagePreview(
+                      file ? URL.createObjectURL(file) : draft.imageUrl,
+                    );
+                  }}
                 />
               </label>
               <div className="form-grid-two">

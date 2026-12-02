@@ -138,9 +138,12 @@ Run these commands from the repository root:
 | `npm run dev` | Start the client and server in development mode |
 | `npm run build` | Build both workspaces |
 | `npm run lint` | Lint both workspaces |
+| `npm test` | Run server unit tests |
 | `npm run db:generate` | Generate the Prisma client |
 | `npm run db:migrate` | Create and apply a development migration |
 | `npm run db:studio` | Open Prisma Studio |
+
+GitHub Actions runs lint, tests, and production builds on Node.js 20 and 22 for pushes to `main` and pull requests.
 
 ## Production Checklist
 

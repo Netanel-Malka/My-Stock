@@ -386,10 +386,6 @@ export default function Home() {
     }
   }
 
-  function productInquiryUrl(product: StoreProduct) {
-    return whatsappHref(`${whatsappIntro} ${product.name}`);
-  }
-
   async function startCheckout() {
     if (!cart.length || isCheckoutLoading) return;
     setIsCheckoutLoading(true);

@@ -8,6 +8,7 @@
     "build": "tsc",
     "start": "node dist/main.js",
     "lint": "tsc --noEmit",
+    "test": "tsx --test src/domain/product-query.test.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio"
