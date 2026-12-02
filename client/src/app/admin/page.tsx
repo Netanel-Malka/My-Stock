@@ -201,7 +201,7 @@ export default function AdminPage() {
       setUsername(session.username);
       setMode("admin");
       setLoginPassword("");
-      await loadProducts();
+      await refreshCatalog();
     } catch (reason) {
       setError(
         reason instanceof Error ? reason.message : "לא ניתן להתחבר כרגע",
